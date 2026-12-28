@@ -29,7 +29,7 @@ except FileNotFoundError:
 st.title("🧫 TERRYv3")
 st.markdown("""
 Quantify bacterial colonies with automated YOLO-based object detection and manual human-in-the-loop corrections.""")
-st.markdown("""It is **highly recommended** to read the [usage instructions and imaging recommendations](https://github.com/diyavakil/TERRYv1/blob/main/README.md) before use to ensure the best results. Still having issues, or want to submit suggestions for improvements? [Submit a support ticket](https://github.com/diyavakil/counterplushitl/issues/new) or [send me an email with your query](mailto:dvakil@ucmerced.edu).""")
+st.markdown("""It is **highly recommended** to read the [usage instructions and imaging recommendations](https://github.com/diyavakil/TERRYv3/blob/main/README.md) before use to ensure the best results. Still having issues, or want to submit suggestions for improvements? [Submit a support ticket](https://github.com/diyavakil/TERRYv3/issues/new) or [send me an email with your query](mailto:dvakil@ucmerced.edu).""")
 st.markdown("""Looking for TERRYv1? It's still available [here](https://colonycounterv1.streamlit.app/)!""")
 
 # TERRYv3 model weights are too big for github, so uploaded to huggingface instead
