@@ -8,7 +8,8 @@ import cv2
 import numpy as np
 from PIL import Image
 import base64
-from io import BytesIO 
+from io import BytesIO
+from huggingface_hub import hf_hub_download
 
 # optional HEIC/AVIF support (only active if the packages are in requirements.txt)
 try:
@@ -31,8 +32,13 @@ Quantify bacterial colonies with automated YOLO-based object detection and manua
 st.markdown("""It is **highly recommended** to read the [usage instructions and imaging recommendations](https://github.com/diyavakil/TERRYv1/blob/main/README.md) before use to ensure the best results. Still having issues, or want to submit suggestions for improvements? [Submit a support ticket](https://github.com/diyavakil/counterplushitl/issues/new) or [send me an email with your query](mailto:dvakil@ucmerced.edu).""")
 st.markdown("""Looking for TERRYv1? It's still available [here](https://colonycounterv1.streamlit.app/)!""")
 
-try:
-    model = YOLO("weights.pt")  # load weights
-except Exception as e:
-    st.error(f"Failed to load YOLO model: {e}. Ensure the weights file 'weights.pt' is in the correct directory.")
-    st.stop()
+# these weights are too big for github, so uploaded to huggingface instead
+@st.cache_resource
+def load_weights():
+    # Downloads the file to a local cache and returns the file path
+    model_path = hf_hub_download(
+        repo_id="diyavakil/TERRYv3",
+        filename="weights.pt"
+    )
+    # Load your model using the returned model_path
+    return model_path
