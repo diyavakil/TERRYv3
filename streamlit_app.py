@@ -1,5 +1,4 @@
 import streamlit as st
-import ultralytics
 try:
     from ultralytics import YOLO
 except ImportError as e:
