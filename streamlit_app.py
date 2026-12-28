@@ -71,9 +71,9 @@ if uploaded_file is not None:
         st.image(cv2.cvtColor(img, cv2.COLOR_BGR2RGB), caption="Original Image", use_container_width=True)
 
         # options for YOLO
-        with st.expander("YOLO Detection Options", expanded=True): # expander? i hardly know her
-            conf_threshold = st.slider("Confidence threshold", min_value=0.0, max_value=1.0, value=0.0, step=0.01, help="Filter out detections below this confidence level. It is not recommended to adjust this value unless you have a large number of false positive detections. Otherwise, keep it at 0.00.")
-            show_conf = st.checkbox("Show confidence values", value=False, help="Display confidence scores for each detected colony. It is recommended to keep this setting off to make it easier to perform the manual corrections.")
+        with st.expander("Advanced YOLO Detection Settings", expanded=True): # expander? i hardly know her
+            conf_threshold = st.slider("Confidence threshold", min_value=0.0, max_value=1.0, value=0.0, step=0.01, help="Filter out detections below this confidence level. Increase the confidence threshold there are an abnormal number of false positive detections, and decrease the confidence threshold if there are an abnormal number of false negatives.")
+            show_conf = st.checkbox("Show confidence values", value=False, help="Display confidence scores for each detected colony. It is recommended to keep this setting off to make it easier to see bounding boxes and perform manual corrections.")
 
     except Exception as e:
         st.error(f"Error processing image: {e}")
