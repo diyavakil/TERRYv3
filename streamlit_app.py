@@ -77,3 +77,5 @@ if uploaded_file is not None:
             conf_threshold = st.slider("Confidence threshold", min_value=0.0, max_value=1.0, value=0.0, step=0.01, help="Filter out detections below this confidence level. It is not recommended to adjust this value unless you have a large number of false positive detections. Otherwise, keep it at 0.00.")
             show_conf = st.checkbox("Show confidence values", value=False, help="Display confidence scores for each detected colony. It is recommended to keep this setting off to make it easier to perform the manual corrections.")
 
+    except Exception as e:
+        st.error(f"Error processing image: {e}")
