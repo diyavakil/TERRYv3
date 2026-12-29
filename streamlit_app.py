@@ -38,7 +38,7 @@ except FileNotFoundError:
 st.set_page_config(page_title="TERRYv3", page_icon=icon, layout="centered")
 
 
-@st.cache_resource(show_spinner="Waking TERRY up (first run downloads the model)...")
+@st.cache_resource(show_spinner="TERRY is waking up! (give him a second)...")
 def load_model():
     path = hf_hub_download(repo_id="diyavakil/TERRYv3", filename="weights.pt")
     return YOLO(path), threading.Lock()  # lock: all users share one model
@@ -249,7 +249,7 @@ try:
     if run:
         st.session_state.pop("result", None)  # drop the old result first
         free_memory()
-        with st.spinner("Counting..."):
+        with st.spinner("TERRY is hard at work..."):
             tiles = predict_tiles(img, conf, max_det)
             dets = stitch([d for t in tiles for d in t["dets"]], iou)
         st.session_state.result = {"settings": settings, "tiles": tiles, "dets": dets}
