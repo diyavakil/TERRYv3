@@ -1,4 +1,5 @@
 import base64
+import gc
 import hashlib
 import json
 import threading
@@ -24,9 +25,9 @@ except Exception as e:
 
 # --- mirrors the Roboflow workflow ---
 TILE_RATIO = 0.55      # each tile is 55% of the width and height
-DEFAULT_CONF = 0.00
+DEFAULT_CONF = 0.01
 DEFAULT_OVERLAP = 0.30 # NMS IoU used when stitching tiles
-DEFAULT_MAX_DET = 1000 # per tile
+DEFAULT_MAX_DET = 300 # per tile
 MAGENTA = (255, 0, 255)
 
 try:
@@ -40,17 +41,24 @@ st.set_page_config(page_title="TERRYv3", page_icon=icon, layout="centered")
 def load_model():
     path = hf_hub_download(repo_id="diyavakil/TERRYv3", filename="weights.pt")
     return YOLO(path), threading.Lock()  # lock: all users share one model
+    
 
+MAX_IMAGE_DIM = 2048  # Prevents 12MP–48MP phone photos from blowing up RAM
 
 def decode_image(data):
-    """Decode bytes to a BGR image. Tries OpenCV, then PIL."""
+    """Decode bytes to a BGR image and downscale oversized photos."""
     if not data:
         raise ValueError("Uploaded file is empty.")
     img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
-    if img is not None:
-        return img
-    pil = ImageOps.exif_transpose(Image.open(BytesIO(data))).convert("RGB")
-    return cv2.cvtColor(np.array(pil), cv2.COLOR_RGB2BGR)
+    if img is None:
+        pil = ImageOps.exif_transpose(Image.open(BytesIO(data))).convert("RGB")
+        img = cv2.cvtColor(np.array(pil), cv2.COLOR_RGB2BGR)
+    
+    h, w = img.shape[:2]
+    if max(h, w) > MAX_IMAGE_DIM:
+        scale = MAX_IMAGE_DIM / max(h, w)
+        img = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    return img
 
 
 def predict_tiles(img, conf, max_det):
@@ -233,10 +241,13 @@ try:
 
     settings = (file_id, conf, iou, max_det)
     if run:
+        st.session_state.pop("result", None)
+        gc.collect()
         with st.spinner("Counting..."):
             tiles = predict_tiles(img, conf, max_det)
             dets = stitch([d for t in tiles for d in t["dets"]], iou)
         st.session_state.result = {"settings": settings, "tiles": tiles, "dets": dets}
+        gc.collect()
 
     result = st.session_state.get("result")
     if not result or result["settings"][0] != file_id:
