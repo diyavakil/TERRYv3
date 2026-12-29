@@ -1,4 +1,5 @@
 import base64
+import ctypes
 import gc
 import hashlib
 import json
@@ -41,24 +42,25 @@ st.set_page_config(page_title="TERRYv3", page_icon=icon, layout="centered")
 def load_model():
     path = hf_hub_download(repo_id="diyavakil/TERRYv3", filename="weights.pt")
     return YOLO(path), threading.Lock()  # lock: all users share one model
-    
 
-MAX_IMAGE_DIM = 2048  # Prevents 12MP–48MP phone photos from blowing up RAM
 
 def decode_image(data):
-    """Decode bytes to a BGR image and downscale oversized photos."""
+    """Decode bytes to a BGR image. Tries OpenCV, then PIL."""
     if not data:
         raise ValueError("Uploaded file is empty.")
     img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
-    if img is None:
-        pil = ImageOps.exif_transpose(Image.open(BytesIO(data))).convert("RGB")
-        img = cv2.cvtColor(np.array(pil), cv2.COLOR_RGB2BGR)
-    
-    h, w = img.shape[:2]
-    if max(h, w) > MAX_IMAGE_DIM:
-        scale = MAX_IMAGE_DIM / max(h, w)
-        img = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
-    return img
+    if img is not None:
+        return img
+    pil = ImageOps.exif_transpose(Image.open(BytesIO(data))).convert("RGB")
+    return cv2.cvtColor(np.array(pil), cv2.COLOR_RGB2BGR)
+
+
+def free_memory():
+    gc.collect()
+    try:  # hand freed memory back to the operating system (Linux only)
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
 
 
 def predict_tiles(img, conf, max_det):
@@ -85,6 +87,10 @@ def predict_tiles(img, conf, max_det):
                     "conf": float(s),
                 })
             tiles.append({"rect": (x0, y0, tw, th), "dets": dets})
+            with lock:  # the predictor otherwise keeps the last image and output
+                if model.predictor is not None:
+                    model.predictor.results = model.predictor.batch = None
+            del r
     return tiles
 
 
@@ -241,17 +247,18 @@ try:
 
     settings = (file_id, conf, iou, max_det)
     if run:
-        st.session_state.pop("result", None)
-        gc.collect()
+        st.session_state.pop("result", None)  # drop the old result first
+        free_memory()
         with st.spinner("Counting..."):
             tiles = predict_tiles(img, conf, max_det)
             dets = stitch([d for t in tiles for d in t["dets"]], iou)
         st.session_state.result = {"settings": settings, "tiles": tiles, "dets": dets}
-        gc.collect()
+        free_memory()
 
     result = st.session_state.get("result")
     if not result or result["settings"][0] != file_id:
-        st.image(img, channels="BGR", width="stretch")
+        s = min(1.0, 1600 / max(img.shape[:2]))  # preview only; detection uses full size
+        st.image(cv2.resize(img, None, fx=s, fy=s, interpolation=cv2.INTER_AREA), channels="BGR", width="stretch")
         st.stop()
     if result["settings"] != settings:
         st.info("Settings changed. Click **Count colonies** to apply them.")
@@ -280,7 +287,7 @@ try:
                     cv2.putText(view, f"{d['conf']:.2f}", (int(d["box"][0]), int(d["box"][1]) - 3),
                                 cv2.FONT_HERSHEY_SIMPLEX, tw / 1600, MAGENTA, line)
             name = ["Top left", "Top right", "Bottom left", "Bottom right"][i]
-            cols[i % 2].image(view[y0:y0 + th, x0:x0 + tw], channels="BGR", width="stretch",
+            cols[i % 2].image(cv2.resize(view[y0:y0 + th, x0:x0 + tw], (800, round(800 * th / tw))), channels="BGR", width="stretch",
                               caption=f"{name}: {len(tile['dets'])} detections")
 except Exception as e:
     st.error(f"Uh oh! Error processing image: {e}")
