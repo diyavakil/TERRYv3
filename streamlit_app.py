@@ -217,7 +217,7 @@ $('save').onclick=()=>{
 st.title("🧫 TERRYv3")
 st.caption("Automated bacterial colony counting with human-in-the-loop corrections.")
 st.markdown("It is **highly recommended** to read the [usage instructions and imaging recommendations](https://github.com/diyavakil/TERRYv3/blob/main/README.md) first to ensure best results. "
-            "Still having issues, or want to submit ideas? [Submit a support ticket](https://github.com/diyavakil/TERRYv3/issues/new) or [send me an email](mailto:dvakil@ucmerced.edu). "
+            "Still having issues, or want to submit ideas? [Submit a support ticket](https://github.com/diyavakil/TERRYv3/issues/new) (requires a GitHub account) or [send me an email](mailto:dvakil@ucmerced.edu). "
             "Looking for TERRYv1? It's still available [here](https://colonycounterv1.streamlit.app/)!")
 
 uploaded = st.file_uploader("Upload a plate image",
