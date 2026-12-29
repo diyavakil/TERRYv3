@@ -32,7 +32,7 @@ DEFAULT_MAX_DET = 300 # per tile
 MAGENTA = (255, 0, 255)
 
 try:
-    icon = Image.open("App_Icon.jpg")  # lab logo
+    icon = Image.open("new-nish-logo-scaled.png")  # lab logo
 except FileNotFoundError:
     icon = "🧫"
 st.set_page_config(page_title="TERRYv3", page_icon=icon, layout="centered")
