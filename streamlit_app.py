@@ -216,9 +216,9 @@ $('save').onclick=()=>{
 # ---------------- page ----------------
 st.title("🧫 TERRYv3")
 st.caption("Automated bacterial colony counting with human-in-the-loop corrections.")
-st.markdown("It is **highly recommended** to read the [usage instructions and imaging recommendations](https://github.com/diyavakil/TERRYv3/blob/main/README.md) first. "
-            "Issues or ideas? [Submit a support ticket](https://github.com/diyavakil/TERRYv3/issues/new) or [send me an email](mailto:dvakil@ucmerced.edu). "
-            "Looking for TERRYv1? It's still [here](https://colonycounterv1.streamlit.app/).")
+st.markdown("It is **highly recommended** to read the [usage instructions and imaging recommendations](https://github.com/diyavakil/TERRYv3/blob/main/README.md) first to ensure best results. "
+            "Still having issues, or want to submit ideas? [Submit a support ticket](https://github.com/diyavakil/TERRYv3/issues/new) or [send me an email](mailto:dvakil@ucmerced.edu). "
+            "Looking for TERRYv1? It's still available [here](https://colonycounterv1.streamlit.app/)!")
 
 uploaded = st.file_uploader("Upload a plate image",
     type=["png", "heic", "jpeg", "jpg", "bmp", "webp", "tiff", "tif", "dng", "avif", "jp2", "mpo", "pfm"])
@@ -261,7 +261,7 @@ try:
         st.image(cv2.resize(img, None, fx=s, fy=s, interpolation=cv2.INTER_AREA), channels="BGR", width="stretch")
         st.stop()
     if result["settings"] != settings:
-        st.info("Settings changed. Click **Count colonies** to apply them.")
+        st.info("Looks like you've changed settings! Click **Count colonies** to apply them.")
     if any(len(t["dets"]) >= result["settings"][3] for t in result["tiles"]):
         st.warning("A tile hit the detection limit, so colonies may be missing. Raise the limit and count again.")
 
