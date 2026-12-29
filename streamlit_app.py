@@ -29,7 +29,7 @@ TILE_RATIO = 0.55      # each tile is 55% of the width and height
 DEFAULT_CONF = 0.01
 DEFAULT_OVERLAP = 0.30 # NMS IoU used when stitching tiles
 DEFAULT_MAX_DET = 300 # per tile
-MAGENTA = (255, 0, 255)
+PURPLE = (251, 81, 163)  # #A351FB in OpenCV's BGR order
 
 try:
     icon = Image.open("new-nish-logo-scaled.png")  # lab logo
@@ -118,19 +118,22 @@ def stitch(dets, iou_thr):
     return kept
 
 
-def editor_html(img, dets, style, show_conf, opacity, run_id, filename):
+def editor_html(img, raw, dets, style, show_conf, opacity, run_id, filename):
     """Interactive canvas: draws detections and handles manual corrections."""
-    h, w = img.shape[:2]
-    scale = min(1.0, 2400 / max(h, w))
-    small = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
-    jpg = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 92])[1]
+    head = raw[:8]
+    if head.startswith(b"\xff\xd8"):      # JPEG: pass through untouched
+        mime, blob = "image/jpeg", raw
+    elif head.startswith(b"\x89PNG"):      # PNG: pass through untouched
+        mime, blob = "image/png", raw
+    else:                                   # HEIC etc.: convert losslessly
+        mime, blob = "image/png", cv2.imencode(".png", img)[1].tobytes()
     data = {
-        "img": "data:image/jpeg;base64," + base64.b64encode(jpg.tobytes()).decode(),
-        "dets": [{"b": [v * scale for v in d["box"]],
-                  "p": (d["poly"] * scale).round(1).tolist(),
+        "img": f"data:{mime};base64," + base64.b64encode(blob).decode(),
+        "dets": [{"b": d["box"],
+                  "p": d["poly"].tolist(),
                   "c": round(d["conf"], 2)} for d in dets],
         "style": style, "conf": show_conf, "alpha": opacity, "key": "terry-" + run_id,
-        "name": filename.rsplit(".", 1)[0] + "_counted.jpg",
+        "name": filename.rsplit(".", 1)[0] + "_counted.png",
     }
     return TEMPLATE.replace("__DATA__", json.dumps(data).replace("<", "\\u003c"))
 
@@ -146,6 +149,7 @@ button{border:1px solid #b9cccf;background:#fff;color:#17323a;border-radius:8px;
 #sub.on{background:#c62828;border-color:#c62828;color:#fff}
 #save{background:#0f6b73;border-color:#0f6b73;color:#fff;margin-left:auto}
 canvas{width:100%;height:auto;border-radius:10px;cursor:crosshair;display:block}
+#view{overflow:auto;max-height:800px;border-radius:10px}
 #msg{min-height:18px;font-size:13px;margin:6px 0}
 </style>
 <div class="row">
@@ -157,9 +161,10 @@ canvas{width:100%;height:auto;border-radius:10px;cursor:crosshair;display:block}
 <div class="row">
  <button id="add" class="on">➕ Add colonies</button><button id="sub">➖ Remove detections</button>
  <button id="undo">Undo</button><button id="clear">Clear edits</button>
+ <button id="out" title="Zoom out">🔍−</button><button id="in" title="Zoom in">🔍+</button>
  <button id="save">Download image</button>
 </div>
-<canvas id="c"></canvas><div id="msg"></div>
+<div id="view"><canvas id="c"></canvas></div><div id="msg"></div>
 <script>
 const D=__DATA__, $=id=>document.getElementById(id), c=$('c'), x=c.getContext('2d'), img=new Image();
 let edits=[], mode='add';
@@ -170,8 +175,8 @@ function draw(){
   x.drawImage(img,0,0);
   const u=Math.max(1,c.width/900), gone=new Set(edits.filter(e=>e.t=='sub').map(e=>e.i));
   D.dets.forEach((d,i)=>{
-    const [a,b,r,t]=d.b, col=gone.has(i)?'#ff1f1f':'#ff00ff';
-    x.strokeStyle=col; x.lineWidth=(gone.has(i)?2.5:1.2)*u; x.beginPath();
+    const [a,b,r,t]=d.b, col=gone.has(i)?'#ff1f1f':'#A351FB';
+    x.strokeStyle=col; x.lineWidth=(gone.has(i)?2:0.8)*u; x.beginPath();
     if(D.style=='Polygon'){d.p.forEach((p,j)=>j?x.lineTo(...p):x.moveTo(...p)); x.closePath();
       x.globalAlpha=D.alpha; x.fillStyle=col; x.fill(); x.globalAlpha=1;}
     else x.rect(a,b,r-a,t-b);
@@ -192,12 +197,14 @@ c.onclick=ev=>{
     const gone=new Set(edits.map(e=>e.i)); let best=-1, area=Infinity;
     D.dets.forEach((d,i)=>{const [a,b,q,t]=d.b, s=(q-a)*(t-b);
       if(!gone.has(i)&&px>=a&&px<=q&&py>=b&&py<=t&&s<area){best=i;area=s;}});
-    if(best<0){$('msg').textContent='Click inside a magenta detection to remove it.';return;}
+    if(best<0){$('msg').textContent='Click inside a purple detection to remove it.';return;}
     edits.push({t:'sub',i:best});
   }
   commit();
 };
 for(const m of ['add','sub']) $(m).onclick=()=>{mode=m;$('add').classList.toggle('on',m=='add');$('sub').classList.toggle('on',m=='sub')};
+let zoom=1;
+for(const [id,k] of [['in',1.5],['out',1/1.5]]) $(id).onclick=()=>{zoom=Math.min(6,Math.max(1,zoom*k));c.style.width=zoom*100+'%'};
 $('undo').onclick=()=>{edits.pop();commit()};
 $('clear').onclick=()=>{edits=[];commit()};
 $('save').onclick=()=>{
@@ -208,7 +215,7 @@ $('save').onclick=()=>{
   o.fillStyle='#fff';o.fillRect(0,0,out.width,out.height);o.drawImage(c,0,0);
   o.fillStyle='#111';
   lines.forEach((l,i)=>{o.font=(i==3?'bold ':'')+f+'px sans-serif';o.fillText(l,f,c.height+f*1.5*(i+1))});
-  const link=document.createElement('a');link.download=D.name;link.href=out.toDataURL('image/jpeg',.95);link.click();
+  const link=document.createElement('a');link.download=D.name;out.toBlob(b=>{link.href=URL.createObjectURL(b);link.click()},'image/png');
 };
 </script>
 """
@@ -266,7 +273,7 @@ try:
         st.warning("A tile hit the detection limit, so colonies may be missing. Raise the limit and count again.")
 
     run_id = hashlib.md5(repr(result["settings"]).encode()).hexdigest()
-    st.iframe(editor_html(img, result["dets"], style, show_conf, opacity, run_id, uploaded.name),
+    st.iframe(editor_html(img, data, result["dets"], style, show_conf, opacity, run_id, uploaded.name),
               height="content")
 
     if show_tiles:
@@ -279,15 +286,15 @@ try:
             line = max(1, round(tw / 500))
             for d in tile["dets"]:
                 if style == "Polygon":
-                    cv2.polylines(view, [d["poly"]], True, MAGENTA, line)
+                    cv2.polylines(view, [d["poly"]], True, PURPLE, line)
                 else:
                     x1, y1, x2, y2 = map(int, d["box"])
-                    cv2.rectangle(view, (x1, y1), (x2, y2), MAGENTA, line)
+                    cv2.rectangle(view, (x1, y1), (x2, y2), PURPLE, line)
                 if show_conf:
                     cv2.putText(view, f"{d['conf']:.2f}", (int(d["box"][0]), int(d["box"][1]) - 3),
-                                cv2.FONT_HERSHEY_SIMPLEX, tw / 1600, MAGENTA, line)
+                                cv2.FONT_HERSHEY_SIMPLEX, tw / 1600, PURPLE, line)
             name = ["Top left", "Top right", "Bottom left", "Bottom right"][i]
-            cols[i % 2].image(cv2.resize(view[y0:y0 + th, x0:x0 + tw], (800, round(800 * th / tw))), channels="BGR", width="stretch",
+            cols[i % 2].image(view[y0:y0 + th, x0:x0 + tw], channels="BGR", output_format="PNG", width="stretch",
                               caption=f"{name}: {len(tile['dets'])} detections")
 except Exception as e:
     st.error(f"Uh oh! Error processing image: {e}")
