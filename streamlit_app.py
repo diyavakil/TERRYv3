@@ -28,7 +28,7 @@ except Exception as e:
 TILE_RATIO = 0.55      # each tile is 55% of the width and height
 DEFAULT_CONF = 0.01
 DEFAULT_OVERLAP = 0.30 # NMS IoU used when stitching tiles
-DEFAULT_MAX_DET = 300 # per tile
+DEFAULT_MAX_DET = 500 # per tile
 PURPLE = (251, 81, 163)  # #A351FB in OpenCV's BGR order
 
 try:
@@ -240,7 +240,7 @@ try:
     left, right = st.columns([1, 1])
     with right.popover("⚙️ Advanced settings", width="stretch",
                        help="Unless you're a nerd that knows what you're doing, don't mess with these default settings."):
-        conf = st.slider("Confidence threshold", 0.0, 1.0, DEFAULT_CONF, 0.01,
+        conf = st.slider("Confidence threshold", 0.000, 1.000, DEFAULT_CONF, 0.010,
             help="Raise it if there are many false positives. Lower it if colonies are being missed.")
         iou = st.slider("Overlap threshold", 0.05, 0.95, DEFAULT_OVERLAP, 0.05,
             help="Detections overlapping more than this are merged into one. Lower = stricter duplicate removal.")
